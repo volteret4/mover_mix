@@ -604,7 +604,7 @@ class Mover:
             dest_file = os.path.join(dest_path, os.path.basename(source))
             copy_sin_permisos(source, dest_file)
         dest_file = self.analyze_and_convert_flac(dest_file)
-        self.add_caratula(dest_file)
+        self.add_caratula(dest_file, source)
         self.fecha_original(dest_file)
         return dest_file
 
@@ -631,8 +631,12 @@ class Mover:
         self._run_script([os.path.join(HERE, "fecha_original_mix.py"), "--apply", "--solo-archivo", "--quiet",
                           dest_file], timeout=180)
 
-    def add_caratula(self, dest_file):
-        self._run_script([os.path.join(HERE, "embeed_cover.py"), dest_file], timeout=60)
+    def add_caratula(self, dest_file, source=None):
+        """Carátula incrustada (del original, su carpeta o internet); nunca deja imágenes en Mix."""
+        args = [os.path.join(HERE, "embeed_cover.py"), dest_file]
+        if source:
+            args[1:1] = ["--source", source]
+        self._run_script(args, timeout=120)
 
     def analyze_and_convert_flac(self, file_path):
         """FLAC de más de 16 bits / 44100 Hz -> 16 bits / 44100 Hz."""
