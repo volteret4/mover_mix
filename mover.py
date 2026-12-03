@@ -741,7 +741,7 @@ class Mover:
             return None
         key, secret = os.getenv("LASTFM_API_KEY"), os.getenv("LASTFM_API_SECRET")
         user, password = os.getenv("LASTFM_USERNAME"), os.getenv("LASTFM_PASSWORD")
-        url = "https://ws.audioscrobbler.com/2.0/"
+        url = os.environ.get("LASTFM_API_URL", "http://192.168.1.133:8770/2.0/")
         try:
             p = {"method": "auth.getMobileSession", "username": user, "password": password,
                  "api_key": key, "format": "json"}
