@@ -38,8 +38,15 @@ AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
 LOSSLESS_EXTS = ('.flac', '.wav', '.ape', '.wv', '.tta', '.aiff', '.aif')
 PLAYLIST_EXTS = ('.mp3', '.flac', '.ogg', '.wav', '.m4a')
 
-# Igual que en el script de escritorio
-AGREGADAS_ACTIVAS = False
+# Igual que en el script de escritorio. Las agregadas (<supergénero>_todo con el
+# supergénero entero y PLAYLISTS_AGREGADAS) llevan #AGREGADA y yt_sync_mixxx.py no
+# las sube a YouTube salvo con --only.
+AGREGADAS_ACTIVAS = True
+# Carpeta de Navidrome (fork con carpetas de playlists): cada .m3u lleva
+# "#CARPETA:<ruta>" y sync_mix_playlists.py la archiva ahí. DJ/<supergénero> para
+# un supergénero, sus subgéneros y su _todo; DJ para las carpetas planas;
+# DJ/Agregadas para las de PLAYLISTS_AGREGADAS.
+CARPETA_NAVIDROME = "DJ"
 PLAYLISTS_AGREGADAS = {
     "ELECTRONICA": ["Techno", "6_house", "idm", "N_DnB", "breaks", "dance", "Electro",
                     "uk garage", "big beat", "keet", "udub",
@@ -735,8 +742,9 @@ class Mover:
 
     # --- playlists ---
 
-    def _write_playlist(self, name, folder_path, recursive=True):
+    def _write_playlist(self, name, folder_path, recursive=True, carpeta=CARPETA_NAVIDROME):
         with open(os.path.join(MIX, f"{name}.m3u"), 'w') as f:
+            f.write(f"#CARPETA:{carpeta}\n")
             if recursive:
                 walker = os.walk(folder_path)
             else:
@@ -750,7 +758,7 @@ class Mover:
                     if not file.startswith('.') and file.lower().endswith(PLAYLIST_EXTS):
                         f.write(os.path.relpath(os.path.join(root, file), MIX) + "\n")
 
-    def _write_aggregate(self, name, folders):
+    def _write_aggregate(self, name, folders, carpeta=f"{CARPETA_NAVIDROME}/Agregadas"):
         tracks = set()
         for folder in folders:
             folder_path = os.path.join(MIX, folder)
@@ -761,6 +769,7 @@ class Mover:
                               if not f.startswith('.') and f.lower().endswith(PLAYLIST_EXTS))
         with open(os.path.join(MIX, f"{name}.m3u"), 'w') as f:
             f.write("#AGREGADA\n")
+            f.write(f"#CARPETA:{carpeta}\n")
             f.writelines(f"{t}\n" for t in sorted(tracks))
 
     def update_playlists(self):
@@ -768,11 +777,12 @@ class Mover:
             os.unlink(os.path.join(MIX, m3u))
         for top, children in self.folder_tree().items():
             top_path = os.path.join(MIX, top)
-            self._write_playlist(top, top_path, recursive=not children)
+            carpeta = f"{CARPETA_NAVIDROME}/{top}" if children else CARPETA_NAVIDROME
+            self._write_playlist(top, top_path, recursive=not children, carpeta=carpeta)
             for child in children or []:
-                self._write_playlist(child, os.path.join(top_path, child))
+                self._write_playlist(child, os.path.join(top_path, child), carpeta=carpeta)
             if children and AGREGADAS_ACTIVAS:
-                self._write_aggregate(f"{top}_todo", [top])
+                self._write_aggregate(f"{top}_todo", [top], carpeta=carpeta)
         if AGREGADAS_ACTIVAS:
             for name, folders in PLAYLISTS_AGREGADAS.items():
                 self._write_aggregate(name, folders)
