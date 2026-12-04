@@ -130,6 +130,37 @@ def delete_upload(dir: str):
     return {"deleted": existed}
 
 
+class SustituirRequest(BaseModel):
+    mix: str                      # ruta relativa a Mix de la canción a cambiar
+    path: str                     # copia nueva (biblioteca, temp o una subida)
+
+
+def _run_sustituir(job_id, req: SustituirRequest):
+    job = JOBS[job_id]
+    log = job['log'].append
+    with LOCK:
+        job['state'] = 'running'
+        try:
+            job['messages'] = Mover(log=log).sustituir(req.mix, req.path)
+            job['state'] = 'done'
+        except MoverError as e:
+            job['state'], job['error'] = 'error', str(e)
+        except Exception as e:
+            job['state'], job['error'] = 'error', f"{type(e).__name__}: {e}"
+            log(traceback.format_exc())
+        job['finished'] = time.time()
+
+
+@app.post("/api/sustituir", dependencies=[Depends(auth)])
+def sustituir(req: SustituirRequest):
+    upload = None
+    if is_upload(req.path):
+        upload = os.path.basename(os.path.dirname(os.path.realpath(req.path)))
+    job_id = _new_job(folder=os.path.dirname(req.mix), upload=upload)
+    threading.Thread(target=_run_sustituir, args=(job_id, req), daemon=True).start()
+    return {'job': job_id}
+
+
 class MoveRequest(BaseModel):
     id: Optional[str] = None      # id de Navidrome (móvil)
     path: Optional[str] = None    # o ruta (PC)

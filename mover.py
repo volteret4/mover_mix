@@ -1013,6 +1013,44 @@ class Mover:
                       'genres': self.album_genres(album_row), 'credits': self.album_credits(album_row)},
         }
 
+    def sustituir(self, mix_rel, path):
+        """Cambia una canción de Mix por otra copia mejor (la que propone revisar_calidad_mix.py):
+        la nueva entra en la misma carpeta como una copia normal (verificada, carátula, fecha,
+        etiquetas y nombre de Mix) con el comentario de la vieja. La vieja se aparta con un
+        nombre oculto y solo se borra si todo fue bien; si algo falla, vuelve a su sitio."""
+        rel = os.path.normpath(mix_rel or '').strip('/')
+        if not rel or rel.startswith('..') or any(p.startswith('.') for p in rel.split('/')):
+            raise MoverError(f"Ruta de Mix no válida: {mix_rel}")
+        old = os.path.join(MIX, rel)
+        if not os.path.isfile(old):
+            raise MoverError(f"No está en Mix: {rel}")
+        src = self.resolve(path=path)
+        if self.in_mix(src):
+            raise MoverError("La copia nueva no puede estar ya en Mix")
+        comment = read_comment(old)
+        folder = os.path.relpath(os.path.dirname(old), MIX)
+        aparte = os.path.join(os.path.dirname(old), f".sustituyendo-{os.path.basename(old)}")
+        os.rename(old, aparte)
+        dest = os.path.join(MIX, folder, os.path.basename(src))
+        new_file = None
+        try:
+            new_file = self.copy_file(src, folder)
+            new_file = self.set_tags(new_file, comment, rename=True)
+        except BaseException:
+            for p in {dest, new_file} - {None}:
+                if os.path.isfile(p) and os.path.realpath(p) != os.path.realpath(aparte):
+                    os.remove(p)
+            os.rename(aparte, old)
+            raise
+        os.remove(aparte)
+        self.update_playlists()
+        if is_upload(src):
+            shutil.rmtree(os.path.dirname(src), ignore_errors=True)
+        nuevo = os.path.relpath(new_file, MIX)
+        self.log(f"Sustituida {rel} por {src} -> {nuevo}")
+        return [f"Sustituida en {folder}" + ("" if nuevo == rel else f" (ahora «{os.path.basename(nuevo)}»)"),
+                nuevo]
+
     def execute(self, song_id=None, folder="", comment="", obsession=False, action=None, length=None,
                 cue_choice=None, path=None):
         """Copiar a Mix (o mover, si ya está en Mix) como el escritorio. Devuelve los avisos.
