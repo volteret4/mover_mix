@@ -911,11 +911,24 @@ class Mover:
 
     # ── lo que pide el móvil ───────────────────────────────────────────────
 
-    def analyze(self, song_id=None, length=None, cue_choice=None, path=None, artist=None, title=None, album=None):
+    def analyze_tags(self, tags):
+        """Como analyze, pero con las etiquetas que manda el PC mientras sube la canción
+        (aún no está aquí): sin cue ni reclasificar. «path» va vacío; lo da la subida."""
+        artist, title = tags.get('artist', ''), tags.get('title', '')
+        info = {**tags, 'path': '', 'tracknumber': '', 'folder': '',
+                'song_name': f"{artist} - {title}" if artist and title
+                else (title or os.path.splitext(tags.get('filename') or '')[0])}
+        return self.analyze(info=info)
+
+    def analyze(self, song_id=None, length=None, cue_choice=None, path=None, artist=None, title=None, album=None,
+                info=None):
         """Todo lo que enseña el diálogo del escritorio antes de elegir carpeta."""
-        path = self.resolve(song_id, path, artist, title, album)
-        info = self.track_info(path)
-        reclassify = self.in_mix(path)
+        if info is None:
+            path = self.resolve(song_id, path, artist, title, album)
+            info = self.track_info(path)
+        else:
+            path = None
+        reclassify = bool(path) and self.in_mix(path)
         tree = self.folder_tree()
 
         current_folder = None
@@ -932,7 +945,7 @@ class Mover:
         cue = None
         duplicates = []
         if not reclassify:
-            found, chosen = self.cue_tracks(info, length, cue_choice)
+            found, chosen = self.cue_tracks(info, length, cue_choice) if path else (None, None)
             if found:
                 disc, tracks = found
                 cue = {'tracks': [{'number': t['number'], 'title': t.get('title', ''),

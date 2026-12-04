@@ -36,8 +36,15 @@ def health():
 @app.get("/api/analyze", dependencies=[Depends(auth)])
 def analyze(id: Optional[str] = None, path: Optional[str] = None, length: Optional[float] = None,
             cue: Optional[int] = Query(default=None), artist: Optional[str] = None,
-            title: Optional[str] = None, album: Optional[str] = None):
+            title: Optional[str] = None, album: Optional[str] = None, date: Optional[str] = None,
+            label: Optional[str] = None, pending: bool = False):
+    """pending: la canción aún se está subiendo desde el PC; se analiza con las etiquetas que
+    manda (sin cue) para que el diálogo no espere a la subida."""
     try:
+        if pending:
+            return Mover().analyze_tags({'artist': artist or '', 'title': title or '', 'album': album or '',
+                                         'date': date or '', 'label': label or '', 'length': length,
+                                         'filename': os.path.basename(path or '')})
         return Mover().analyze(id, length=length, cue_choice=cue, path=path, artist=artist, title=title,
                                album=album)
     except MoverError as e:
@@ -87,6 +94,11 @@ async def upload(request: Request, name: str, dir: Optional[str] = None):
     except BaseException:
         if os.path.exists(dest):
             os.remove(dest)
+        # Subida cortada por el cliente (cancelada) en su primer fichero: nadie conoce la carpeta
+        try:
+            os.rmdir(folder)
+        except OSError:
+            pass
         raise
     return {"dir": dir, "path": dest, "size": size}
 
