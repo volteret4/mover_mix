@@ -13,7 +13,7 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from mover import UPLOADS, Mover, MoverError
+from mover import UPLOADS, Mover, MoverError, is_upload
 
 TOKEN = os.environ.get("MOVER_MIX_TOKEN", "")
 app = FastAPI(title="mover_mix", docs_url=None, redoc_url=None, openapi_url=None)
@@ -91,6 +91,26 @@ async def upload(request: Request, name: str, dir: Optional[str] = None):
     return {"dir": dir, "path": dest, "size": size}
 
 
+@app.get("/api/lookup", dependencies=[Depends(auth)])
+def lookup(artist: str = "", title: str = "", album: str = "", length: Optional[float] = None):
+    """Antes de subir: si Navidrome ya tiene la canción, ruta de la biblioteca y copias en Mix."""
+    return Mover().lookup(artist, title, album, length)
+
+
+@app.delete("/api/upload/{dir}", dependencies=[Depends(auth)])
+def delete_upload(dir: str):
+    """El cliente canceló (o falló) antes de copiar: borrar la subida ya, sin esperar al día."""
+    if not re.fullmatch(r"[0-9a-f]{32}", dir):
+        raise HTTPException(400, "carpeta de subida desconocida")
+    # Si se está copiando ahora mismo se deja: execute() la borra al terminar
+    if any(j.get('upload') == dir and j['state'] in ('queued', 'running') for j in JOBS.values()):
+        return {"deleted": False}
+    folder = os.path.join(UPLOADS, dir)
+    existed = os.path.isdir(folder)
+    shutil.rmtree(folder, ignore_errors=True)
+    return {"deleted": existed}
+
+
 class MoveRequest(BaseModel):
     id: Optional[str] = None      # id de Navidrome (móvil)
     path: Optional[str] = None    # o ruta (PC)
@@ -131,7 +151,10 @@ def _run(job_id, req: MoveRequest):
 def move(req: MoveRequest):
     if not (req.id or req.path):
         raise HTTPException(400, "Falta la canción (id o ruta)")
-    job_id = _new_job(folder=req.folder)
+    upload = None
+    if req.path and is_upload(req.path):
+        upload = os.path.basename(os.path.dirname(os.path.realpath(req.path)))
+    job_id = _new_job(folder=req.folder, upload=upload)
     threading.Thread(target=_run, args=(job_id, req), daemon=True).start()
     return {'job': job_id}
 

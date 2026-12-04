@@ -193,6 +193,36 @@ class Mover:
             raise MoverError(f"Navidrome no tiene «{artist} - {title}»")
         return self.song_path(row[0])
 
+    def lookup(self, artist, title, album="", length=None):
+        """Antes de que el PC suba una canción que solo tiene él: ¿la conoce ya Navidrome?
+        Devuelve la ruta en la biblioteca (para copiar sin subir nada) y las copias que ya
+        hay en Mix. Con «length» descarta versiones de otra duración (directos, remixes…)."""
+        if not (artist and title):
+            return {'path': None, 'mix': []}
+        con = sqlite3.connect(f"file:{NAVIDROME_DB}?mode=ro", uri=True, timeout=10)
+        try:
+            rows = con.execute("""
+                SELECT l.path, m.path, m.duration, lower(m.album) = lower(?) FROM media_file m
+                JOIN library l ON l.id = m.library_id
+                WHERE lower(m.title) = lower(?) AND (lower(m.artist) = lower(?) OR lower(m.album_artist) = lower(?))
+                ORDER BY 4 DESC
+            """, (album or "", title, artist, artist)).fetchall()
+        finally:
+            con.close()
+        path, mix = None, []
+        for lib_root, rel, duration, _ in rows:
+            if length and duration and abs(float(duration) - float(length)) > 5:
+                continue
+            root = LIBRARY_ROOTS.get(lib_root.rstrip('/'))
+            full = os.path.join(root, rel) if root else None
+            if not full or not os.path.isfile(full):
+                continue
+            if self.in_mix(full):
+                mix.append(os.path.relpath(full, MIX))
+            elif path is None:
+                path = full
+        return {'path': path, 'mix': mix}
+
     def resolve(self, song_id=None, path=None, artist=None, title=None, album=None):
         """Ruta real a partir del id de Navidrome o de una ruta (la del PC vale tal cual:
         las bibliotecas y Mix están montadas aquí en las mismas rutas)."""
