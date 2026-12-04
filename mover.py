@@ -207,10 +207,11 @@ class Mover:
 
     def lookup(self, artist, title, album="", length=None):
         """Antes de que el PC suba una canción que solo tiene él: ¿la conoce ya Navidrome?
-        Devuelve la ruta en la biblioteca (para copiar sin subir nada) y las copias que ya
-        hay en Mix. Con «length» descarta versiones de otra duración (directos, remixes…)."""
+        Devuelve la ruta en la biblioteca (para copiar sin subir nada), todas las de la
+        biblioteca y las copias que ya hay en Mix. Con «length» descarta versiones de otra
+        duración (directos, remixes…)."""
         if not (artist and title):
-            return {'path': None, 'mix': []}
+            return {'path': None, 'mix': [], 'biblioteca': []}
         con = sqlite3.connect(f"file:{NAVIDROME_DB}?mode=ro", uri=True, timeout=10)
         try:
             rows = con.execute("""
@@ -221,7 +222,7 @@ class Mover:
             """, (album or "", title, artist, artist)).fetchall()
         finally:
             con.close()
-        path, mix = None, []
+        mix, biblioteca = [], []
         for lib_root, rel, duration, _ in rows:
             if length and duration and abs(float(duration) - float(length)) > 5:
                 continue
@@ -231,9 +232,9 @@ class Mover:
                 continue
             if self.in_mix(full):
                 mix.append(os.path.relpath(full, MIX))
-            elif path is None:
-                path = full
-        return {'path': path, 'mix': mix}
+            elif full not in biblioteca:
+                biblioteca.append(full)
+        return {'path': biblioteca[0] if biblioteca else None, 'mix': mix, 'biblioteca': biblioteca}
 
     def resolve(self, song_id=None, path=None, artist=None, title=None, album=None):
         """Ruta real a partir del id de Navidrome o de una ruta (la del PC vale tal cual:

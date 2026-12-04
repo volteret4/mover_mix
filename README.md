@@ -82,4 +82,4 @@ Las operaciones van de una en una, porque todas reescriben los `.m3u`.
 | Rutas de los `.m3u` iguales que en tu PC | Monta Mix en la misma ruta que en el PC y pon esa ruta en `MIX_PATH` |
 | Posts con vvmm | Monta vvmm en `/vvmm` y tu blog en `/blog` (ver `docker-compose.yml`) |
 
-Es un módulo de [REPEAT-ONE](https://volteret4.github.io/repeat-one-web/), y funciona igual por separado.
+Es un módulo de [tumtumpa](https://volteret4.github.io/tumtumpa-web/), y funciona igual por separado.
