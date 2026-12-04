@@ -265,3 +265,9 @@ def vvmm(req: VvmmRequest):
     job_id = _new_job(folder=f"vvmm: {req.artist} - {req.album or req.title}")
     threading.Thread(target=_run_vvmm, args=(job_id, req), daemon=True).start()
     return {'job': job_id}
+
+
+# ── web de la revisión de calidad de Mix (revision.py)
+from revision import crear_router  # noqa: E402
+
+app.include_router(crear_router(auth, LOCK, JOBS, _new_job))

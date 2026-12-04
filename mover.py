@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(os.environ.get("HOME", "/data"), ".cache", "mover_mix")
 # Canciones que el PC sube porque solo están en sus discos (una carpeta por subida)
 UPLOADS = os.environ.get("UPLOADS_PATH", os.path.join(os.environ.get("HOME", "/data"), "subidas"))
+# Otras carpetas de donde puede venir una copia para sustituir (Soulseek de pepecono, móvil)
+EXTRA_ROOTS = [p for p in os.environ.get("REVISION_EXTRA", "").split(":") if p]
 
 AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
 LOSSLESS_EXTS = ('.flac', '.wav', '.ape', '.wv', '.tta', '.aiff', '.aif')
@@ -253,7 +255,7 @@ class Mover:
         if not path:
             raise MoverError("Falta la canción (id o ruta)")
         real = os.path.realpath(path)
-        roots = [os.path.realpath(r) for r in [*LIBRARY_ROOTS.values(), UPLOADS]]
+        roots = [os.path.realpath(r) for r in [*LIBRARY_ROOTS.values(), UPLOADS, *EXTRA_ROOTS]]
         if not any(real.startswith(r + os.sep) for r in roots):
             raise MoverError(f"Ruta fuera de la biblioteca y de Mix: {path}")
         if not os.path.isfile(real):
