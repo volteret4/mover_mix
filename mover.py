@@ -31,6 +31,8 @@ LIBRARY_ROOTS = json.loads(os.environ.get("LIBRARY_ROOTS", json.dumps({
 MIX_LIBRARIES = [k for k, v in LIBRARY_ROOTS.items() if os.path.normpath(v) == os.path.normpath(MIX)] or ["/mix"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(os.environ.get("HOME", "/data"), ".cache", "mover_mix")
+# Canciones que el PC sube porque solo están en sus discos (una carpeta por subida)
+UPLOADS = os.environ.get("UPLOADS_PATH", os.path.join(os.environ.get("HOME", "/data"), "subidas"))
 
 AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
 LOSSLESS_EXTS = ('.flac', '.wav', '.ape', '.wv', '.tta', '.aiff', '.aif')
@@ -143,6 +145,10 @@ def ffprobe_tags(path):
     return {k.lower(): v for k, v in json.loads(r.stdout).get('format', {}).get('tags', {}).items()}
 
 
+def is_upload(path):
+    return os.path.realpath(path).startswith(os.path.realpath(UPLOADS) + os.sep)
+
+
 # ── Mover ──────────────────────────────────────────────────────────────────
 
 class Mover:
@@ -197,7 +203,7 @@ class Mover:
         if not path:
             raise MoverError("Falta la canción (id o ruta)")
         real = os.path.realpath(path)
-        roots = [os.path.realpath(r) for r in LIBRARY_ROOTS.values()]
+        roots = [os.path.realpath(r) for r in [*LIBRARY_ROOTS.values(), UPLOADS]]
         if not any(real.startswith(r + os.sep) for r in roots):
             raise MoverError(f"Ruta fuera de la biblioteca y de Mix: {path}")
         if not os.path.isfile(real):
@@ -998,6 +1004,8 @@ class Mover:
                 msgs.append("Obsesión: falta configurar Last.fm (o ListenBrainz)")
 
         self.update_playlists()
+        if is_upload(path):
+            shutil.rmtree(os.path.dirname(path), ignore_errors=True)
         if new_file:
             msgs.append(os.path.relpath(new_file, MIX))
         return msgs

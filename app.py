@@ -1,6 +1,8 @@
 """API de mover_mix (para el móvil o el PC). Requiere MOVER_MIX_TOKEN."""
 import hmac
 import os
+import re
+import shutil
 import subprocess
 import threading
 import time
@@ -8,10 +10,10 @@ import traceback
 import uuid
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from mover import Mover, MoverError
+from mover import UPLOADS, Mover, MoverError
 
 TOKEN = os.environ.get("MOVER_MIX_TOKEN", "")
 app = FastAPI(title="mover_mix", docs_url=None, redoc_url=None, openapi_url=None)
@@ -40,6 +42,53 @@ def analyze(id: Optional[str] = None, path: Optional[str] = None, length: Option
                                album=album)
     except MoverError as e:
         raise HTTPException(400, str(e))
+
+
+# ── subidas: canciones que solo están en los discos del PC. El cliente sube el audio
+#    (y su .cue o carátula a la misma carpeta, con dir=) y usa la ruta devuelta en
+#    /api/analyze y /api/move. La carpeta se borra al copiar a Mix, o al día siguiente.
+
+UPLOAD_MAX = int(os.environ.get("UPLOAD_MAX_MB", "2048")) * 1024 * 1024
+
+
+def _purge_uploads(max_age=86400):
+    if not os.path.isdir(UPLOADS):
+        return
+    for d in os.listdir(UPLOADS):
+        full = os.path.join(UPLOADS, d)
+        try:
+            if time.time() - os.path.getmtime(full) > max_age:
+                shutil.rmtree(full, ignore_errors=True)
+        except OSError:
+            pass
+
+
+@app.post("/api/upload", dependencies=[Depends(auth)])
+async def upload(request: Request, name: str, dir: Optional[str] = None):
+    name = os.path.basename(name.replace("\\", "/")).strip()
+    if not name or name.startswith("."):
+        raise HTTPException(400, "nombre de fichero no válido")
+    if dir is None:
+        _purge_uploads()
+        dir = uuid.uuid4().hex
+    elif not re.fullmatch(r"[0-9a-f]{32}", dir) or not os.path.isdir(os.path.join(UPLOADS, dir)):
+        raise HTTPException(400, "carpeta de subida desconocida")
+    folder = os.path.join(UPLOADS, dir)
+    os.makedirs(folder, exist_ok=True)
+    dest = os.path.join(folder, name)
+    size = 0
+    try:
+        with open(dest, "wb") as fh:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > UPLOAD_MAX:
+                    raise HTTPException(413, "fichero demasiado grande")
+                fh.write(chunk)
+    except BaseException:
+        if os.path.exists(dest):
+            os.remove(dest)
+        raise
+    return {"dir": dir, "path": dest, "size": size}
 
 
 class MoveRequest(BaseModel):
