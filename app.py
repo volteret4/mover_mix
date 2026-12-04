@@ -1,4 +1,5 @@
 """API de mover_mix (para el móvil o el PC). Requiere MOVER_MIX_TOKEN."""
+import hashlib
 import hmac
 import os
 import re
@@ -71,7 +72,9 @@ def _purge_uploads(max_age=86400):
 
 
 @app.post("/api/upload", dependencies=[Depends(auth)])
-async def upload(request: Request, name: str, dir: Optional[str] = None):
+async def upload(request: Request, name: str, dir: Optional[str] = None, size: Optional[int] = None):
+    """size: tamaño del fichero en el PC; si no llega entero, se borra y da error. Devuelve el
+    SHA-256 de lo recibido para que el PC lo compare con el suyo."""
     name = os.path.basename(name.replace("\\", "/")).strip()
     if not name or name.startswith("."):
         raise HTTPException(400, "nombre de fichero no válido")
@@ -83,14 +86,18 @@ async def upload(request: Request, name: str, dir: Optional[str] = None):
     folder = os.path.join(UPLOADS, dir)
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, name)
-    size = 0
+    received = 0
+    digest = hashlib.sha256()
     try:
         with open(dest, "wb") as fh:
             async for chunk in request.stream():
-                size += len(chunk)
-                if size > UPLOAD_MAX:
+                received += len(chunk)
+                if received > UPLOAD_MAX:
                     raise HTTPException(413, "fichero demasiado grande")
+                digest.update(chunk)
                 fh.write(chunk)
+        if size is not None and received != size:
+            raise HTTPException(400, f"subida incompleta: llegaron {received} de {size} bytes")
     except BaseException:
         if os.path.exists(dest):
             os.remove(dest)
@@ -100,7 +107,7 @@ async def upload(request: Request, name: str, dir: Optional[str] = None):
         except OSError:
             pass
         raise
-    return {"dir": dir, "path": dest, "size": size}
+    return {"dir": dir, "path": dest, "size": received, "sha256": digest.hexdigest()}
 
 
 @app.get("/api/lookup", dependencies=[Depends(auth)])

@@ -53,9 +53,21 @@ class MoverError(Exception):
 
 # ── utilidades ─────────────────────────────────────────────────────────────
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def copy_sin_permisos(src, dst):
-    """Contenido y fechas, sin permisos (como en el escritorio)."""
+    """Contenido y fechas, sin permisos (como en el escritorio). Comprueba que la copia es
+    idéntica byte a byte: si se cortó, se borra y falla (al mover, el original se queda)."""
     shutil.copyfile(src, dst)
+    if os.path.getsize(src) != os.path.getsize(dst) or sha256_file(src) != sha256_file(dst):
+        os.remove(dst)
+        raise MoverError(f"La copia de {os.path.basename(src)} no salió idéntica al original; no se ha copiado")
     st = os.stat(src)
     os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
     return dst
