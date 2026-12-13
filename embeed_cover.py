@@ -23,6 +23,7 @@ from mutagen import File
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import APIC, ID3, ID3NoHeaderError
 from mutagen.mp4 import MP4, MP4Cover
+MB_WS = os.environ.get("MB_BASE_URL", "http://127.0.0.1:8800/ws/2")  # mb_proxy (~/gits/pollo/mb_proxy)
 
 UA = {"User-Agent": "mover-mix-cover/2.0 ( self-hosted )"}
 AUDIO_EXTS = (".mp3", ".flac", ".m4a", ".ogg", ".opus")
@@ -166,7 +167,7 @@ def caa(kind, mbid):
 
 def from_musicbrainz(artist, album):
     query = f"release:{lucene(album)} AND artist:{lucene(main_artist(artist))}"
-    r = get("https://musicbrainz.org/ws/2/release/", {"query": query, "fmt": "json", "limit": 15}, mb=True)
+    r = get(MB_WS + "/release/", {"query": query, "fmt": "json", "limit": 15}, mb=True)
     if r is None or r.status_code != 200:
         return None
     na, nal = norm(main_artist(artist)), norm(album)

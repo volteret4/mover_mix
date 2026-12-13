@@ -66,6 +66,7 @@ import unicodedata
 import requests
 from mutagen import File
 from mutagen.easyid3 import EasyID3
+MB_WS = os.environ.get("MB_BASE_URL", "http://127.0.0.1:8800/ws/2")  # mb_proxy (~/gits/pollo/mb_proxy)
 
 MIX_PATH = os.environ.get("MIX_PATH", "/mix")
 MIXXX_DB = os.path.expanduser("~/.mixxx/mixxxdb.sqlite")
@@ -74,7 +75,7 @@ BACKUP_DIR = os.path.expanduser("~/.mixxx/backups_fecha_original")
 CACHE_FILE = os.path.expanduser("~/.cache/fecha_original_mix.json")
 DUDOSOS_FILE = os.path.expanduser("~/.cache/fecha_original_mix_dudosos.json")
 DECISIONES_FILE = os.path.expanduser("~/.cache/fecha_original_mix_decisiones.json")
-MB_API = "https://musicbrainz.org/ws/2"
+MB_API = MB_WS
 MB_HEADERS = {"User-Agent": "fecha_original_mix/1.0 (https://github.com/volteret4/mover_mix)"}
 DISCOGS_API = "https://api.discogs.com/database/search"
 DISCOGS_ENV = os.environ.get("DISCOGS_ENV_FILE", "")
