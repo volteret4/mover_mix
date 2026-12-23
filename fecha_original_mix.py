@@ -172,8 +172,9 @@ class ReleaseDates:
 class MusicBrainz:
     """Consultas a MusicBrainz (1 por segundo, con caché en disco)"""
 
-    def __init__(self, offline=False, force=False):
+    def __init__(self, offline=False, force=False, timeout=600):
         self.offline = offline
+        self.timeout = timeout  # largo: en mb_proxy la petición puede esperar turno en la cola
         self.force = force
         self.fresh = set()  # consultado en esta ejecución (con --force no se repite)
         self.last = 0.0
@@ -209,10 +210,13 @@ class MusicBrainz:
             self.last = time.time()
             try:
                 r = requests.get(f"{MB_API}/{path}", params={**params, "fmt": "json"},
-                                 headers=MB_HEADERS, timeout=20)
+                                 headers=MB_HEADERS, timeout=self.timeout)
                 if r.status_code == 404:
                     self.failures = 0
                     return {}
+                if r.status_code in (502, 504):
+                    # mb_proxy ya ha reintentado varios minutos: repetir aquí solo alarga la espera
+                    raise requests.ConnectionError(f"mb_proxy {r.status_code}")
                 if r.status_code == 503:
                     time.sleep(2 + attempt * 2)
                     continue
@@ -549,7 +553,8 @@ def main():
     releases = ReleaseDates(MUSIC_DB)
     if args.force and args.offline:
         sys.exit("--force y --offline no van juntos: --force vuelve a consultar MusicBrainz.")
-    mb = MusicBrainz(offline=args.offline, force=args.force)
+    # Con --solo-archivo lo lanza mover.py, que lo corta a los 180 s: ahí no se puede esperar a la cola
+    mb = MusicBrainz(offline=args.offline, force=args.force, timeout=20 if args.solo_archivo else 600)
     discogs = Discogs(mb)
     files = list(iter_files(args.paths or [MIX_PATH]))
     decisions = load_json(DECISIONES_FILE)
