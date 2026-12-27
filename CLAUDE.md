@@ -9,4 +9,6 @@ FastAPI (`app.py`) sobre `mover.py`. Token obligatorio (`MOVER_MIX_TOKEN`, cabec
 - `fecha_original_mix.py` y `embeed_cover.py` se lanzan como subprocesos sobre el fichero copiado; su caché va en `$HOME` (= `/data`).
 - vvmm es opcional: `/api/vvmm` responde 501 si no hay `main.py` en `VVMM_DIR`.
 - El código va dentro de la imagen: tras cambiarlo, `docker compose up -d --build`.
-- Nada de rutas, usuarios ni claves concretas en el código: todo por entorno (`.env.example`).
+- Nada de rutas, usuarios ni claves concretas en el código del servicio: todo por entorno (`.env.example`).
+- `escritorio/` es la parte de PC (antes `~/Scripts/Musica/MoverMusica`), con rutas propias del equipo. Va también en la imagen porque `/revision/` importa `escritorio/revisar_calidad_mix.py`. `mover_mix_server.py` y la revisión nocturna corren en el servidor desde ahí, fuera de Docker.
+- `escritorio/{sopsdotenv.py,caratula_pista.sh,slskd_buscar.sh,_comun.sh}` son copias de `Scripts/tools`: se edita el original y se reparte con `tools/sincronizar --aplicar`.

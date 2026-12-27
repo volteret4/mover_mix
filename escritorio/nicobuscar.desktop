@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Buscar en Soulseek
+Comment=Enlaces nicobuscar:// de los charts: busca el disco en Nicotine+
+Exec=/home/huan/Scripts/python_venv/bin/python /home/huan/gits/pollo/mover_mix/escritorio/nicobuscar.py %u
+MimeType=x-scheme-handler/nicobuscar;
+NoDisplay=true
+Terminal=false

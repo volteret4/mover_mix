@@ -1,0 +1,11 @@
+[Unit]
+Description=Servidor HTTP para copiar canciones de DSub a Mix (boton flotante Tasker)
+
+[Service]
+Type=simple
+ExecStart=%h/Scripts/python_venv/bin/python %h/contenedores/tumtumpa/services/mover_mix/escritorio/mover_mix_server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

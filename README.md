@@ -68,7 +68,7 @@ Las operaciones van de una en una, porque todas reescriben los `.m3u`.
 
 ## Clientes
 
-- **Escritorio:** `mover_mix_playerctl.py` en [Scripts](https://github.com/volteret4/Scripts/tree/main/Musica/MoverMusica) toma la canción que suena (playerctl) y te deja elegir carpeta. Con `MOVER_MIX_URL` y `MOVER_MIX_TOKEN` en su `.env`, delega en esta API.
+- **Escritorio:** [`escritorio/mover_mix_playerctl.py`](escritorio/) toma la canción que suena (playerctl) y te deja elegir carpeta. Con `MOVER_MIX_URL` y `MOVER_MIX_TOKEN` en `escritorio/.env`, delega en esta API.
 - **Cualquier otro:** basta con poder hacer peticiones HTTP con una cabecera, por ejemplo Tasker, un atajo de iOS o un cliente Subsonic modificado.
 
 ## Opcional

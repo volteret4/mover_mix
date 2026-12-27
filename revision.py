@@ -1,5 +1,4 @@
-"""Web de la revisión de calidad de Mix (revisar_calidad_mix.py de ~/Scripts/Musica/MoverMusica,
-montado en REVISION_CODE). Se publica con SWAG + tinyauth, que añade el X-Token.
+"""Web de la revisión de calidad de Mix (escritorio/revisar_calidad_mix.py). Se publica con SWAG + tinyauth, que añade el X-Token.
 
   GET  /revision/              la revisión (de Mix/.mover_mix/revision_calidad.json)
   GET  /revision/audio?p=      el audio de Mix o de una copia, para escucharlo
@@ -20,7 +19,7 @@ from pydantic import BaseModel
 
 from mover import LIBRARY_ROOTS, MIX, Mover, MoverError
 
-CODE = os.environ.get("REVISION_CODE", "/revision_code")
+CODE = os.environ.get("REVISION_CODE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "escritorio"))
 # Mix en la ruta de pepecono: así la caché de análisis vale para el cron y para la web
 REVISION_MIX = os.environ.get("REVISION_MIX", "/mnt/NFS/moode/Mixxx")
 EXTRA = [p for p in os.environ.get("REVISION_EXTRA", "").split(":") if p]
