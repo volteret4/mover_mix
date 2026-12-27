@@ -1,0 +1,4 @@
+# Venv: python3 -m venv ~/.local/share/venvs/mover_mix && ~/.local/share/venvs/mover_mix/bin/pip install -r requirements-pc.txt
+# En el PC, además, las ventanas
+-r requirements.txt
+PyQt6==6.10.2

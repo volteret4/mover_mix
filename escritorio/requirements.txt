@@ -1,0 +1,7 @@
+# Venv: python3 -m venv ~/.local/share/venvs/mover_mix && ~/.local/share/venvs/mover_mix/bin/pip install -r requirements.txt
+Flask==3.1.2
+lxml==6.0.2
+mutagen==1.47.0
+pillow==13.0.0
+python-dotenv==1.2.1
+requests==2.32.5

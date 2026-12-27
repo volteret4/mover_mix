@@ -2,7 +2,7 @@
 Type=Application
 Name=mover_mix: sustituir en Mix
 Comment=Enlaces movermix:// del informe de calidad de Mix
-Exec=/home/huan/Scripts/python_venv/bin/python /home/huan/gits/pollo/mover_mix/escritorio/sustituir_mix.py %u
+Exec=/home/huan/.local/share/venvs/mover_mix/bin/python /home/huan/gits/pollo/mover_mix/escritorio/sustituir_mix.py %u
 MimeType=x-scheme-handler/movermix;
 NoDisplay=true
 Terminal=false
