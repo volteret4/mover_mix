@@ -47,7 +47,7 @@ AGREGADAS_ACTIVAS = True
 
 # Carpeta de Navidrome (fork con carpetas de playlists) donde van las de Mix.
 # Cada .m3u lleva "#CARPETA:<ruta>" y sync_mix_playlists.py (pepecono) la archiva ahí:
-# DJ/<supergénero> para un supergénero, sus subgéneros y su _todo, DJ para las
+# DJ/<supergénero> para un supergénero, sus subgéneros y su _todo_<supergénero>, DJ para las
 # carpetas planas y DJ/Agregadas para las de PLAYLISTS_AGREGADAS.
 CARPETA_NAVIDROME = "DJ"
 
@@ -1563,7 +1563,7 @@ class MusicMover:
         subgénero -- cada canción cae en una sola playlist de "género", nunca
         en dos a la vez.
 
-        Aparte están las agregadas, donde una canción sí se repite: <supergénero>_todo
+        Aparte están las agregadas, donde una canción sí se repite: _todo_<supergénero>
         con el supergénero entero y las de PLAYLISTS_AGREGADAS.
         """
         try:
@@ -1579,7 +1579,7 @@ class MusicMover:
                     for child in children:
                         self._write_playlist(child, os.path.join(top_path, child), carpeta=carpeta)
                     if AGREGADAS_ACTIVAS:
-                        self._write_aggregate(f"{top}_todo", [top], carpeta=carpeta)
+                        self._write_aggregate(f"_todo_{top}", [top], carpeta=carpeta)
 
             if AGREGADAS_ACTIVAS:
                 for name, folders in PLAYLISTS_AGREGADAS.items():

@@ -40,13 +40,13 @@ AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
 LOSSLESS_EXTS = ('.flac', '.wav', '.ape', '.wv', '.tta', '.aiff', '.aif')
 PLAYLIST_EXTS = ('.mp3', '.flac', '.ogg', '.wav', '.m4a')
 
-# Igual que en el script de escritorio. Las agregadas (<supergénero>_todo con el
+# Igual que en el script de escritorio. Las agregadas (_todo_<supergénero> con el
 # supergénero entero y PLAYLISTS_AGREGADAS) llevan #AGREGADA y yt_sync_mixxx.py no
 # las sube a YouTube salvo con --only.
 AGREGADAS_ACTIVAS = True
 # Carpeta de Navidrome (fork con carpetas de playlists): cada .m3u lleva
 # "#CARPETA:<ruta>" y sync_mix_playlists.py la archiva ahí. DJ/<supergénero> para
-# un supergénero, sus subgéneros y su _todo; DJ para las carpetas planas;
+# un supergénero, sus subgéneros y su _todo_<supergénero>; DJ para las carpetas planas;
 # DJ/Agregadas para las de PLAYLISTS_AGREGADAS.
 CARPETA_NAVIDROME = "DJ"
 PLAYLISTS_AGREGADAS = {
@@ -784,7 +784,7 @@ class Mover:
             for child in children or []:
                 self._write_playlist(child, os.path.join(top_path, child), carpeta=carpeta)
             if children and AGREGADAS_ACTIVAS:
-                self._write_aggregate(f"{top}_todo", [top], carpeta=carpeta)
+                self._write_aggregate(f"_todo_{top}", [top], carpeta=carpeta)
         if AGREGADAS_ACTIVAS:
             for name, folders in PLAYLISTS_AGREGADAS.items():
                 self._write_aggregate(name, folders)
