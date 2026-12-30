@@ -956,7 +956,25 @@ class Mover:
         r = requests.get(api + "metadata/lookup/", headers=headers, timeout=20,
                          params={"artist_name": info['artist'], "recording_name": info['title']})
         r.raise_for_status()
-        return r.json().get('recording_mbid')
+        mbid = r.json().get('recording_mbid') if r.content else None
+        return mbid or Mover._buscar_grabacion(info['artist'], info['title'])
+
+    @staticmethod
+    def _buscar_grabacion(artist, title):
+        """Segundo intento, con el buscador de ListenBrainz: encuentra lo que «lookup» no reconoce (mayúsculas,
+        «feat.», varios artistas). Solo vale si coinciden el artista principal y el título, versión incluida."""
+        def limpio(s):
+            s = re.sub(r'[\(\[]?\b(feat|ft)\.?\s[^\)\]]*[\)\]]?', '', (s or '').lower())
+            return re.sub(r'[\W_]+', '', s)
+        principal = re.split(r'\s*(?:,|&|;|\bfeat\b|\bft\b)', artist, flags=re.I)[0]
+        r = requests.get("https://labs.api.listenbrainz.org/recording-search/json", timeout=20,
+                         params={"query": f"{artist} {re.sub(r'[(]?feat.*', '', title, flags=re.I)}"})
+        r.raise_for_status()
+        for x in r.json():
+            if limpio(title) and limpio(x.get("recording_name")) == limpio(title) \
+                    and limpio(principal) and limpio(principal) in limpio(x.get("artist_credit_name")):
+                return x["recording_mbid"]
+        return None
 
     # ── lo que pide el móvil ───────────────────────────────────────────────
 
