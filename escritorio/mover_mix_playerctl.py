@@ -1362,8 +1362,7 @@ class MusicMover:
     def add_caratula(self, dest_file):
         """Añadir carátula al destino"""
         script_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "embeed_cover.py")
-        env = {"MB_BASE_URL": "https://musicbrainz.org/ws/2", **os.environ}  # mb_proxy solo está en el servidor
-        subprocess.run([sys.executable, script_path, dest_file], check=True, env=env)
+        subprocess.run([sys.executable, script_path, dest_file], check=True)  # MusicBrainz, por mb_proxy (127.0.0.1:8800)
         print(f"Añadida carátula a {dest_file}")
 
         return dest_file
