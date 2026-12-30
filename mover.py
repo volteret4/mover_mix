@@ -813,7 +813,7 @@ class Mover:
             for name, folders in PLAYLISTS_AGREGADAS.items():
                 self._write_aggregate(name, folders)
 
-    # --- Last.fm (por defecto) ---
+    # --- Last.fm (además de ListenBrainz) ---
 
     @staticmethod
     def lastfm_configured():
@@ -830,7 +830,7 @@ class Mover:
             return None
         key, secret = os.getenv("LASTFM_API_KEY"), os.getenv("LASTFM_API_SECRET")
         user, password = os.getenv("LASTFM_USERNAME"), os.getenv("LASTFM_PASSWORD")
-        url = os.environ.get("LASTFM_API_URL", "http://192.168.1.133:8770/2.0/")
+        url = "https://ws.audioscrobbler.com/2.0/"  # escribir va a Last.fm: lastfm_compat (LASTFM_API_URL) solo lee
         try:
             p = {"method": "auth.getMobileSession", "username": user, "password": password,
                  "api_key": key, "format": "json"}
@@ -912,7 +912,7 @@ class Mover:
             self.log(f"Last.fm obsesión: {e}")
             return False
 
-    # --- ListenBrainz (alternativa a Last.fm) ---
+    # --- ListenBrainz ---
 
     def listenbrainz(self, path, info, pin=False):
         """Marca la canción como favorita o, con «pin», la fija en el perfil (lo que en Last.fm es la obsesión).
@@ -1118,13 +1118,12 @@ class Mover:
             aviso = self.apuntar_pendientes(new_file)
             if aviso:
                 msgs.append(aviso)
-            # Last.fm por defecto; ListenBrainz, si tiene token, además
-            loved = self.lastfm_love(info['artist'], info['title'])
-            if loved is not None:
-                msgs.append("Last.fm: añadida a loved" if loved else "Last.fm: error al añadir a loved")
             loved = self.listenbrainz(new_file, info)
             if loved is not None:
                 msgs.append("ListenBrainz: añadida a favoritas" if loved else "ListenBrainz: error al añadir a favoritas")
+            loved = self.lastfm_love(info['artist'], info['title'])
+            if loved is not None:
+                msgs.append("Last.fm: añadida a loved" if loved else "Last.fm: error al añadir a loved")
 
         if obsession:
             done = False
