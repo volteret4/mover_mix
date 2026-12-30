@@ -2,6 +2,8 @@
 
 Una API para mandar la canción que estás escuchando a tu carpeta de DJ (**Mix**) y clasificarla en su subcarpeta, desde el móvil o desde el PC, sin abrir el gestor de archivos.
 
+**[Instalación](#instalación)** · **[Uso](#uso)** · [Documentación](https://volteret4.github.io/docs/proyectos/mover_mix/)
+
 La canción llega como id de Navidrome (lo que da un cliente Subsonic), como ruta o como artista + título. mover_mix:
 
 1. **La copia** a la subcarpeta de Mix que elijas. Lo que no está en Mix solo se copia: tu biblioteca se monta en solo lectura. Mover solo sirve para reclasificar algo que ya está en Mix.
@@ -41,6 +43,10 @@ curl http://localhost:8786/api/health
 ```
 
 La API solo acepta peticiones con el token. Aun así, ábrela solo en tu red o por VPN.
+
+## Uso
+
+Pregunta primero por la canción con `GET /api/analyze` y mándala a su carpeta con `POST /api/move`. Lo normal es hacerlo desde un [cliente](#clientes); debajo están todas las llamadas, con ejemplos.
 
 ## API
 
