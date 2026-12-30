@@ -813,7 +813,7 @@ class Mover:
             for name, folders in PLAYLISTS_AGREGADAS.items():
                 self._write_aggregate(name, folders)
 
-    # --- Last.fm (además de ListenBrainz) ---
+    # --- Last.fm (loved solo si no hay token de ListenBrainz: su API es de pago) ---
 
     @staticmethod
     def lastfm_configured():
@@ -1121,8 +1121,9 @@ class Mover:
             loved = self.listenbrainz(new_file, info)
             if loved is not None:
                 msgs.append("ListenBrainz: añadida a favoritas" if loved else "ListenBrainz: error al añadir a favoritas")
-            loved = self.lastfm_love(info['artist'], info['title'])
-            if loved is not None:
+            else:  # sin token. Last.fm exige cuenta Pro para track.love desde dic. 2026
+                loved = self.lastfm_love(info['artist'], info['title'])
+            if loved is not None and not os.getenv("LISTENBRAINZ_TOKEN"):
                 msgs.append("Last.fm: añadida a loved" if loved else "Last.fm: error al añadir a loved")
 
         if obsession:
