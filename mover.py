@@ -19,6 +19,8 @@ import urllib.parse
 import mutagen
 import requests
 
+from pendientes import Pendientes
+
 MIX = os.environ.get("MIX_PATH", "/mix")
 NAVIDROME_DB = os.environ.get("NAVIDROME_DB", "/nd/navidrome.db")
 MFUZZ_DB = os.environ.get("MFUZZ_DB", "/mfuzz/musica_local.sqlite")
@@ -35,6 +37,10 @@ CACHE_DIR = os.path.join(os.environ.get("HOME", "/data"), ".cache", "mover_mix")
 UPLOADS = os.environ.get("UPLOADS_PATH", os.path.join(os.environ.get("HOME", "/data"), "subidas"))
 # Otras carpetas de donde puede venir una copia para sustituir (Soulseek de pepecono, móvil)
 EXTRA_ROOTS = [p for p in os.environ.get("REVISION_EXTRA", "").split(":") if p]
+
+# Segundos que la copia espera a MusicBrainz y Discogs por la fecha; lo que no llegue se termina luego
+ESPERA_FECHA = float(os.environ.get("ESPERA_FECHA", "12"))
+FALTA = 75   # con este código, los scripts dicen «Internet no ha contestado: vuelve a probar»
 
 AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
 LOSSLESS_EXTS = ('.flac', '.wav', '.ape', '.wv', '.tta', '.aiff', '.aif')
@@ -662,9 +668,17 @@ class Mover:
             dest_file = os.path.join(dest_path, os.path.basename(source))
             copy_sin_permisos(source, dest_file)
         dest_file = self.analyze_and_convert_flac(dest_file)
+        self.faltan = set()   # lo que habrá que terminar luego (apuntar_pendientes)
         self.add_caratula(dest_file, source)
         self.fecha_original(dest_file)
         return dest_file
+
+    def apuntar_pendientes(self, file_path):
+        """Con el nombre ya definitivo. Devuelve el aviso para el usuario, o None si no falta nada."""
+        if not self.faltan:
+            return None
+        PENDIENTES.apuntar(file_path, self.faltan)
+        return "Se terminará luego: " + " y ".join(sorted(self.faltan))
 
     def move_file(self, source, folder):
         # Regla: solo se mueve lo que ya está en Mix (reordenar); los discos nunca se tocan
@@ -682,19 +696,29 @@ class Mover:
             out = (r.stdout.strip() or r.stderr.strip())
             if out:
                 self.log(out[-500:])
-        except (OSError, subprocess.TimeoutExpired) as e:
+            return r.returncode
+        except subprocess.TimeoutExpired:
+            return FALTA
+        except OSError as e:
             self.log(f"{os.path.basename(args[0])}: {e}")
+            return 1
 
     def fecha_original(self, dest_file):
-        self._run_script([os.path.join(HERE, "fecha_original_mix.py"), "--apply", "--solo-archivo", "--quiet",
-                          dest_file], timeout=180)
+        """Se consulta sin escribir, con poco tiempo (si se corta, el archivo ni se ha tocado), y luego
+        se escribe con lo que se sepa: las bases propias y lo que haya dado tiempo a preguntar."""
+        script = [os.path.join(HERE, "fecha_original_mix.py"), "--solo-archivo", "--quiet", dest_file]
+        if self._run_script(script, timeout=ESPERA_FECHA) == FALTA:
+            self.faltan.add("fecha")
+        self._run_script([*script, "--apply", "--offline"], timeout=120)
 
     def add_caratula(self, dest_file, source=None):
-        """Carátula incrustada (del original, su carpeta o internet); nunca deja imágenes en Mix."""
-        args = [os.path.join(HERE, "embeed_cover.py"), dest_file]
+        """Carátula incrustada (del original o su carpeta; si no tienen, se busca luego en internet);
+        nunca deja imágenes en Mix."""
+        args = [os.path.join(HERE, "embeed_cover.py"), "--local", dest_file]
         if source:
             args[1:1] = ["--source", source]
-        self._run_script(args, timeout=120)
+        if self._run_script(args, timeout=120) == FALTA:
+            self.faltan.add("carátula")
 
     def analyze_and_convert_flac(self, file_path):
         """FLAC de más de 16 bits / 44100 Hz -> 16 bits / 44100 Hz."""
@@ -1045,6 +1069,9 @@ class Mover:
             os.rename(aparte, old)
             raise
         os.remove(aparte)
+        aviso = self.apuntar_pendientes(new_file)
+        if aviso:
+            self.log(aviso)
         self.update_playlists()
         if is_upload(src):
             shutil.rmtree(os.path.dirname(src), ignore_errors=True)
@@ -1088,6 +1115,9 @@ class Mover:
             new_file = self.copy_file(path, folder, cue=info.get('cue'))
             new_file = self.set_tags(new_file, comment, rename=True)
             msgs.append(f"Copiado a {self.folder_summary(folder)}")
+            aviso = self.apuntar_pendientes(new_file)
+            if aviso:
+                msgs.append(aviso)
             # Last.fm por defecto; ListenBrainz, si tiene token, además
             loved = self.lastfm_love(info['artist'], info['title'])
             if loved is not None:
@@ -1115,3 +1145,18 @@ class Mover:
         if new_file:
             msgs.append(os.path.relpath(new_file, MIX))
         return msgs
+
+
+def terminar_pendiente(ruta, tarea):
+    """Lo que la copia dejó a medias, ya sin prisa. False = Internet sigue sin contestar."""
+    env = {**os.environ, "MB_ESPERA": "600"}   # en mb_proxy la petición puede esperar turno en la cola
+    if tarea == "fecha":
+        script = [sys.executable, os.path.join(HERE, "fecha_original_mix.py"), "--solo-archivo", "--quiet", ruta]
+        r = subprocess.run(script, capture_output=True, text=True, env=env)
+        subprocess.run([*script, "--apply", "--offline"], capture_output=True, text=True, env=env)
+    else:
+        r = subprocess.run([sys.executable, os.path.join(HERE, "embeed_cover.py"), ruta], capture_output=True, text=True, env=env)
+    return r.returncode != FALTA
+
+
+PENDIENTES = Pendientes(os.path.join(CACHE_DIR, "pendientes.json"), MIX, terminar_pendiente)

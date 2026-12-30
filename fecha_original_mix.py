@@ -179,6 +179,7 @@ class MusicBrainz:
         self.fresh = set()  # consultado en esta ejecución (con --force no se repite)
         self.last = 0.0
         self.failures = 0  # fallos de conexión seguidos
+        self.sin_respuesta = False  # MusicBrainz o Discogs no han contestado a algo
         try:
             self.cache = json.load(open(CACHE_FILE))
         except (OSError, ValueError):
@@ -203,6 +204,11 @@ class MusicBrainz:
         os.replace(tmp, CACHE_FILE)
 
     def _get(self, path, params):
+        data = self._pedir(path, params)
+        self.sin_respuesta |= data is None
+        return data
+
+    def _pedir(self, path, params):
         wait = 1.05 - (time.time() - self.last)
         if wait > 0:
             time.sleep(wait)
@@ -337,6 +343,11 @@ class Discogs:
         return None if data is None else [t.get("title", "") for t in data.get("tracklist", [])]
 
     def _get(self, url, params):
+        data = self._pedir(url, params)
+        self.mb.sin_respuesta |= data is None
+        return data
+
+    def _pedir(self, url, params):
         for attempt in range(3):
             wait = 1.05 - (time.time() - self.last)
             if wait > 0:
@@ -553,8 +564,10 @@ def main():
     releases = ReleaseDates(MUSIC_DB)
     if args.force and args.offline:
         sys.exit("--force y --offline no van juntos: --force vuelve a consultar MusicBrainz.")
-    # Con --solo-archivo lo lanza mover.py, que lo corta a los 180 s: ahí no se puede esperar a la cola
-    mb = MusicBrainz(offline=args.offline, force=args.force, timeout=20 if args.solo_archivo else 600)
+    # Con --solo-archivo lo lanza mover.py al copiar, sin tiempo para esperar a la cola; cuando termina lo
+    # pendiente pone MB_ESPERA. Si algo no contesta se sale con 75 para que lo vuelva a probar.
+    mb = MusicBrainz(offline=args.offline, force=args.force,
+                     timeout=float(os.environ.get("MB_ESPERA", 20 if args.solo_archivo else 600)))
     discogs = Discogs(mb)
     files = list(iter_files(args.paths or [MIX_PATH]))
     decisions = load_json(DECISIONES_FILE)
@@ -625,6 +638,8 @@ def main():
     if doubtful:
         print(f"{len(doubtful)} fechas dudosas sin escribir (MusicBrainz y Discogs discrepan en más de {DUDOSO} años).\n"
               "Revísalas con enlaces y elige una a una: fecha_original_mix.py --revisar")
+    if args.solo_archivo and mb.sin_respuesta:
+        sys.exit(75)
 
 
 if __name__ == "__main__":

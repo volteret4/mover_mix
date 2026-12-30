@@ -15,6 +15,7 @@ import base64
 import io
 import os
 import re
+import sys
 import time
 import unicodedata
 
@@ -32,6 +33,9 @@ FOLDER_NAMES = ("cover", "folder", "front", "album", "albumart", "portada", "car
 MAX_SIDE = 1200  # las más grandes se reducen: la carátula va dentro de cada canción
 CACHE = {}
 _last_mb = [0.0]
+SOLO_LOCAL = [False]     # --local: sin internet
+FALTA = [False]          # alguna sigue sin carátula porque no se ha podido preguntar (sale con 75)
+SIN_RESPUESTA = [False]
 
 
 # --- leer/escribir carátulas ---
@@ -149,12 +153,13 @@ def get(url, params=None, tries=4, mb=False):
                 time.sleep(wait)
             _last_mb[0] = time.time()
         try:
-            r = requests.get(url, params=params, headers=UA, timeout=20)
+            r = requests.get(url, params=params, headers=UA, timeout=float(os.environ.get("MB_ESPERA", 20)) if mb else 20)
         except requests.RequestException:
             r = None
         if r is not None and r.status_code not in (429, 500, 502, 503, 504):
             return r
         time.sleep(2 * (i + 1))
+    SIN_RESPUESTA[0] = True
     return None
 
 
@@ -254,8 +259,13 @@ def process_file(path, source=None):
         if not artist or not album:
             print(f"⏭️  Sin artista/álbum, no se busca carátula: {name}")
             return False
+        if SOLO_LOCAL[0]:
+            FALTA[0] = True
+            print(f"⏳ Sin carátula en el original, se buscará luego: {artist} - {album}")
+            return False
         found = online_cover(artist, album)
         if not found:
+            FALTA[0] |= SIN_RESPUESTA[0]
             print(f"❌ Sin carátula: {artist} - {album}")
             return False
         embed(path, found[0])
@@ -276,10 +286,14 @@ def walk(folder):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", help="archivo original del que se copió (para sacar de él la carátula)")
+    ap.add_argument("--local", action="store_true", help="sin internet; sale con 75 si se queda sin carátula")
     ap.add_argument("targets", nargs="*")
     args = ap.parse_args()
+    SOLO_LOCAL[0] = args.local
     for target in args.targets or [os.environ.get("MIX_PATH", "/mix")]:
         if os.path.isdir(target):
             walk(target)
         else:
             process_file(target, args.source)
+    if FALTA[0]:
+        sys.exit(75)

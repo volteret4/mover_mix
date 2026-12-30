@@ -14,7 +14,7 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from mover import UPLOADS, Mover, MoverError, is_upload
+from mover import PENDIENTES, UPLOADS, Mover, MoverError, is_upload
 
 TOKEN = os.environ.get("MOVER_MIX_TOKEN", "")
 app = FastAPI(title="mover_mix", docs_url=None, redoc_url=None, openapi_url=None)
@@ -22,6 +22,7 @@ app = FastAPI(title="mover_mix", docs_url=None, redoc_url=None, openapi_url=None
 # Una sola operación a la vez: todas reescriben los .m3u de Mix
 LOCK = threading.Lock()
 JOBS = {}
+threading.Thread(target=PENDIENTES.bucle, name="pendientes", daemon=True).start()
 
 
 def auth(x_token: str = Header(default="")):
@@ -128,6 +129,12 @@ def delete_upload(dir: str):
     existed = os.path.isdir(folder)
     shutil.rmtree(folder, ignore_errors=True)
     return {"deleted": existed}
+
+
+@app.get("/api/pendientes", dependencies=[Depends(auth)])
+def pendientes():
+    """Canciones ya copiadas a las que les falta la fecha original o la carátula."""
+    return PENDIENTES.lista()
 
 
 class SustituirRequest(BaseModel):
