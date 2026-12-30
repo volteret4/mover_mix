@@ -924,10 +924,11 @@ class MusicMover:
                     if dup not in duplicates:
                         duplicates.append(dup)
 
-        # Filtrar archivos válidos y eliminar duplicados
+        # Solo audio (no letras .lrc, carátulas...) y sin repetir
         valid_duplicates = []
         for dup in duplicates:
-            if os.path.isfile(dup) and dup not in valid_duplicates:
+            if (dup.lower().endswith(self.AUDIO_EXTS) and os.path.isfile(dup)
+                    and dup not in valid_duplicates):
                 valid_duplicates.append(dup)
 
         return valid_duplicates

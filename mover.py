@@ -484,7 +484,7 @@ class Mover:
         return {'artist': by_artist.most_common(), 'label': by_label.most_common()}
 
     def find_duplicates(self, song_name, title=""):
-        """Archivos de Mix cuyo nombre contiene «Artista - Título» o el título (sin distinguir mayúsculas)."""
+        """Canciones de Mix cuyo nombre contiene «Artista - Título» o el título (sin distinguir mayúsculas)."""
         needles = [n.casefold() for n in (song_name, title) if n]
         if not needles:
             return []
@@ -493,7 +493,7 @@ class Mover:
             dirs[:] = [d for d in dirs if not d.startswith('.')]
             for f in files:
                 low = f.casefold()
-                if any(n in low for n in needles):
+                if low.endswith(AUDIO_EXTS) and any(n in low for n in needles):
                     found.append(os.path.join(root, f))
         return sorted(found, key=str.casefold)
 
