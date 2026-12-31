@@ -31,7 +31,7 @@ import urllib.parse
 
 from PyQt6.QtWidgets import (QWidget, QApplication, QDialog, QVBoxLayout, QHBoxLayout,
                             QLineEdit, QLabel, QPushButton, QMessageBox,
-                            QInputDialog, QGridLayout, QScrollArea, QCheckBox, QSizePolicy)
+                            QInputDialog, QGridLayout, QScrollArea, QCheckBox, QRadioButton, QSizePolicy)
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QPixmap, QPalette, QColor
 
@@ -2762,9 +2762,11 @@ class FolderSelectionDialog(QDialog):
 
 
 class CommentDialog(QDialog):
-    def __init__(self, track_info, existing_comment="", destination_folder="", parent=None):
+    def __init__(self, track_info, existing_comment="", destination_folder="", parent=None, seleccion_dj=None):
         super().__init__(parent)
         self.track_info = track_info
+        self.seleccion_dj = seleccion_dj   # {'estado', 'r'} de mover_mix; None = no se pregunta
+        self.dj = None                     # True, False o None (sin decidir)
         self.destination_folder = destination_folder
         self.comment = ""
         self.obsession = False
@@ -2845,6 +2847,28 @@ class CommentDialog(QDialog):
         self.obsession_check.setStyleSheet("color: #c0caf5; font-size: 13px; background-color: transparent;")
         layout.addWidget(self.obsession_check)
 
+        self.dj_botones = {}
+        if self.seleccion_dj is not None:
+            fila = QHBoxLayout()
+            r = self.seleccion_dj.get('r')
+            pregunta = QLabel("¿Para las sesiones de DJ?" + (f"  (recomendación {r})" if r is not None else ""))
+            pregunta.setStyleSheet("color: #c0caf5; font-size: 13px; background-color: transparent;")
+            fila.addWidget(pregunta)
+            actual = {'queda': True, 'sale': False}.get(self.seleccion_dj.get('estado'))
+            for texto, valor in (("&Sí", True), ("&No", False), ("&Luego", None)):
+                boton = QRadioButton(texto)
+                boton.setToolTip(f"Alt+{texto[1]}")
+                boton.setStyleSheet(
+                    "QRadioButton { color: #c0caf5; font-size: 13px; background-color: transparent; }"
+                    "QRadioButton:checked { color: #9ece6a; font-weight: bold; }"
+                    "QRadioButton::indicator { width: 10px; height: 10px; border: 2px solid #565f89; border-radius: 7px; }"
+                    "QRadioButton::indicator:checked { background-color: #9ece6a; border-color: #9ece6a; }")
+                boton.setChecked(valor is actual)
+                self.dj_botones[valor] = boton
+                fila.addWidget(boton)
+            fila.addStretch()
+            layout.addLayout(fila)
+
         button_layout = QHBoxLayout()
         button_layout.addStretch()
 
@@ -2865,6 +2889,7 @@ class CommentDialog(QDialog):
     def accept_comment(self):
         self.comment = self.comment_edit.text()
         self.obsession = self.obsession_check.isChecked()
+        self.dj = next((v for v, b in self.dj_botones.items() if b.isChecked()), None)
         self.accept()
 
 
@@ -3504,7 +3529,8 @@ def main(track_info=None):
             show_notification("Cancelado", "Operación cancelada", urgent=True)
             return
 
-        comment_dialog = CommentDialog(track_info, a.get('existing_comment', ''), dialog.selected_folder)
+        comment_dialog = CommentDialog(track_info, a.get('existing_comment', ''), dialog.selected_folder,
+                                       seleccion_dj=a.get('dj'))
         if comment_dialog.exec() != QDialog.DialogCode.Accepted:
             show_notification("Cancelado", "Operación cancelada", urgent=True)
             return
@@ -3515,7 +3541,7 @@ def main(track_info=None):
             subida = None
         req = {'path': server_path, 'folder': dialog.selected_folder, 'comment': comment_dialog.comment,
                'obsession': bool(comment_dialog.obsession), 'length': track_info.get('length'),
-               'cue': cue_choice}
+               'cue': cue_choice, 'dj': comment_dialog.dj}
         job = mover_api('POST', '/api/move', json=req)['job']
         show_notification("Mix", f"Enviado a pepecono: {dialog.selected_folder}", icon=cover)
         st = {}

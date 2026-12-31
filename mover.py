@@ -40,6 +40,8 @@ EXTRA_ROOTS = [p for p in os.environ.get("REVISION_EXTRA", "").split(":") if p]
 
 # Segundos que la copia espera a MusicBrainz y Discogs por la fecha; lo que no llegue se termina luego
 ESPERA_FECHA = float(os.environ.get("ESPERA_FECHA", "12"))
+# Opcional: web que guarda qué canciones de Mix entran en las sesiones de DJ (GET y POST /api/cancion)
+SELECCION_DJ_URL = os.environ.get("SELECCION_DJ_URL", "").rstrip("/")
 FALTA = 75   # con este código, los scripts dicen «Internet no ha contestado: vuelve a probar»
 
 AUDIO_EXTS = ('.mp3', '.flac', '.m4a', '.wav', '.aiff', '.aif', '.ogg', '.opus')
@@ -978,6 +980,43 @@ class Mover:
 
     # ── lo que pide el móvil ───────────────────────────────────────────────
 
+    # --- selección DJ (opcional): una web aparte que guarda qué canciones de Mix entran en las sesiones de DJ ---
+
+    @staticmethod
+    def seleccion_dj(nombres):
+        """Lo ya decidido para una canción: {'estado': 'queda' | 'sale' | '', 'r': 0-100 o None}.
+        None si no hay SELECCION_DJ_URL: los clientes no preguntan."""
+        if not SELECCION_DJ_URL:
+            return None
+        try:
+            r = requests.get(f"{SELECCION_DJ_URL}/api/cancion", params={'nombre': nombres}, timeout=4)
+            r.raise_for_status()
+            d = r.json()
+            return {'estado': d.get('estado') or '', 'r': d.get('r')}
+        except (requests.RequestException, ValueError):
+            return {'estado': '', 'r': None}   # se pregunta igual
+
+    def decidir_dj(self, file_path, dj=None, antes=None):
+        """Con el nombre ya definitivo. Sin «dj» conserva lo decidido si la canción cambia de nombre («antes»).
+        Devuelve el aviso, o None. Un fallo aquí nunca estropea la copia."""
+        nombre = os.path.basename(file_path)
+        if dj is None and (not SELECCION_DJ_URL or not antes or antes == nombre):
+            return None
+        if not SELECCION_DJ_URL:
+            return "Selección DJ: falta SELECCION_DJ_URL"
+        datos = {'nombre': nombre}
+        if dj is None:
+            datos['antes'] = antes
+        else:
+            datos['estado'] = 'queda' if dj else 'sale'
+        try:
+            r = requests.post(f"{SELECCION_DJ_URL}/api/cancion", json=datos, timeout=8)
+            r.raise_for_status()
+        except requests.RequestException as e:
+            self.log(f"Selección DJ: {e}")
+            return "Selección DJ: error, no se ha guardado"
+        return None if dj is None else "Selección DJ: " + ("añadida" if dj else "fuera")
+
     def analyze_tags(self, tags):
         """Como analyze, pero con las etiquetas que manda el PC mientras sube la canción
         (aún no está aquí): sin cue ni reclasificar. «path» va vacío; lo da la subida."""
@@ -1042,7 +1081,11 @@ class Mover:
                               info.get('date') or year, info.get('label')) or info['song_name']
 
         mine = artist_names(info.get('artist', ''))
+        ext = os.path.splitext(path or info.get('filename') or '')[1].lower()
+        candidatas = [os.path.basename(path)] if reclassify else [expected + ext] + [
+            os.path.basename(d) for d in duplicates if mine & artist_names(os.path.basename(d).split(' - ')[0])]
         return {
+            'dj': self.seleccion_dj([n for n in candidatas if n.lower().endswith(AUDIO_EXTS)]),
             'artist': info.get('artist', ''), 'title': info.get('title', ''), 'album': info.get('album', ''),
             'path': path, 'reclassify': reclassify, 'current_folder': current_folder,
             'force_supergenre': force_supergenre,
@@ -1090,6 +1133,7 @@ class Mover:
         aviso = self.apuntar_pendientes(new_file)
         if aviso:
             self.log(aviso)
+        self.decidir_dj(new_file, antes=os.path.basename(old))
         self.update_playlists()
         if is_upload(src):
             shutil.rmtree(os.path.dirname(src), ignore_errors=True)
@@ -1099,7 +1143,7 @@ class Mover:
                 nuevo]
 
     def execute(self, song_id=None, folder="", comment="", obsession=False, action=None, length=None,
-                cue_choice=None, path=None):
+                cue_choice=None, path=None, dj=None):
         """Copiar a Mix (o mover, si ya está en Mix) como el escritorio. Devuelve los avisos.
 
         Lo que no está en Mix SOLO se copia: «action» ya no existe (antes permitía mover la
@@ -1157,6 +1201,9 @@ class Mover:
             if not done:
                 msgs.append("Obsesión: falta configurar Last.fm (o ListenBrainz)")
 
+        aviso = self.decidir_dj(new_file or path, dj, antes=os.path.basename(path) if reclassify else None)
+        if aviso:
+            msgs.append(aviso)
         self.update_playlists()
         if is_upload(path):
             shutil.rmtree(os.path.dirname(path), ignore_errors=True)

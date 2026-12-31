@@ -55,7 +55,7 @@ Todas las llamadas llevan la cabecera `X-Token`.
 | Llamada | Qué hace |
 |---|---|
 | `GET /api/analyze?id=…` (o `path=…`, o `artist=…&title=…[&album=…]`) | Lo que hace falta para decidir: ruta, si ya está en Mix, duplicados, árbol de carpetas con recuentos, nombre que tendrá, pistas del cue, géneros… |
-| `POST /api/move` con `{"id" o "path", "folder", "comment", "obsession", "length", "cue"}` | Copia (o reclasifica) en segundo plano y devuelve `{"job": …}` |
+| `POST /api/move` con `{"id" o "path", "folder", "comment", "obsession", "length", "cue", "dj"}` | Copia (o reclasifica) en segundo plano y devuelve `{"job": …}` |
 | `GET /api/jobs/<job>` | Estado (`queued`, `running`, `done`, `error`), avisos y log |
 | `POST /api/vvmm` con `{"artist", "album", "title", "tags"}` | Opcional: crea un post de blog con [vvmm](https://github.com/volteret4/vvmm) |
 | `GET /api/health` | Sin token |
@@ -86,6 +86,16 @@ Las operaciones van de una en una, porque todas reescriben los `.m3u`.
 | ListenBrainz (alternativa) | `LISTENBRAINZ_TOKEN` |
 | Fecha original desde Discogs | `DISCOGS_TOKEN` |
 | Rutas de los `.m3u` iguales que en tu PC | Monta Mix en la misma ruta que en el PC y pon esa ruta en `MIX_PATH` |
+| Preguntar si la canción entra en las sesiones de DJ | `SELECCION_DJ_URL` (ver [Selección DJ](#selección-dj)) |
 | Posts con vvmm | Monta vvmm en `/vvmm` y tu blog en `/blog` (ver `docker-compose.yml`) |
+
+### Selección DJ
+
+Si llevas aparte una lista de las canciones de Mix que pinchas, pon en `SELECCION_DJ_URL` la dirección de la web que la guarda. `analyze` devuelve entonces `dj` (`{"estado": "queda" | "sale" | "", "r": 0-100 o null}`; sin configurar, `null`, y los clientes no preguntan) y `move` acepta `"dj": true` o `false`. Sin `dj` queda sin decidir. Si la canción cambia de nombre al reclasificarla o sustituirla, conserva lo decidido. Si la web no contesta, la copia se hace igual y se avisa.
+
+La web tiene que responder a:
+
+- `GET /api/cancion?nombre=<fichero>[&nombre=…]` → `{"estado", "r"}` de la primera que esté decidida.
+- `POST /api/cancion` con `{"nombre", "estado": "queda" | "sale"}` o, tras un cambio de nombre, `{"nombre", "antes"}`.
 
 Es un módulo de [tumtumpa](https://volteret4.github.io/tumtumpa-web/), y funciona igual por separado.

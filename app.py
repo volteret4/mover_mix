@@ -177,6 +177,7 @@ class MoveRequest(BaseModel):
     action: Optional[str] = None  # obsoleto: «move» solo se acepta si la canción ya está en Mix
     length: Optional[float] = None
     cue: Optional[int] = None
+    dj: Optional[bool] = None     # ¿entra en la selección DJ? None = sin decidir (SELECCION_DJ_URL)
 
 
 def _new_job(**extra):
@@ -194,7 +195,7 @@ def _run(job_id, req: MoveRequest):
         job['state'] = 'running'
         try:
             job['messages'] = Mover(log=log).execute(req.id, req.folder, req.comment, req.obsession,
-                                                     req.action, req.length, req.cue, path=req.path)
+                                                     req.action, req.length, req.cue, path=req.path, dj=req.dj)
             job['state'] = 'done'
         except MoverError as e:
             job['state'], job['error'] = 'error', str(e)
